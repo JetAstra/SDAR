@@ -293,7 +293,7 @@ if __name__ == "__main__":
         max_length=args.prompt_length
     )
 
-    tokens = tokenizer.batch_encode_plus([messages], **tokenize_kwargs)
+    tokens = tokenizer([messages], **tokenize_kwargs)
     tokens = {k: v.to(model.device) for k, v in tokens.items()}
 
     output_ids = block_diffusion_generate(
