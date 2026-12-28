@@ -1,5 +1,5 @@
 ### model
-model_name_or_path: ./training/model/SDAR-8B-Chat
+model_name_or_path: ../model/SDAR-4B-Chat
 train_from_scratch: false
 trust_remote_code: true
 
@@ -21,7 +21,7 @@ block_length: 4
 cutoff_len: 20480
 truncate_mode: drop # choices: [drop, cut] 多模态推荐 drop
 overwrite_cache: false
-tokenized_path: /cache_dir/for/tokenized_data
+tokenized_path: ./cache/sdar_4b_math_r1_cot
 preprocessing_num_workers: 96
 dataloader_num_workers: 4
 neat_packing: true
@@ -41,7 +41,7 @@ report_to: tensorboard  # choices: [none, wandb, tensorboard, swanlab, mlflow]
 ### train
 run_name: sdar_4b_math_r1_cot
 include_effective_tokens_per_second: true
-per_device_train_batch_size: 1
+per_device_train_batch_size: 2
 gradient_accumulation_steps: 1
 learning_rate: 1.0e-5
 num_train_epochs: 10.0

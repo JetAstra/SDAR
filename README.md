@@ -1,305 +1,210 @@
+<div align="center">
+
+# <picture><source media="(prefers-reduced-motion: reduce)" srcset="./assets/sdar-family.svg"><source media="(prefers-color-scheme: dark)" srcset="./assets/sdar-family-dark.gif"><img src="./assets/sdar-family.gif" alt="SDAR Family" width="860"></picture>
+
+**Open Block Diffusion Language Models for Reasoning, Coding, and Long-Horizon Agents**
+
+[🤗&#8239;Model&nbsp;Zoo](#model-zoo)&nbsp; [🧩&#8239;Technical&nbsp;Overview](#technical-overview)&nbsp; [🛠️&#8239;Training](#training)&nbsp; [📊&#8239;Evaluation](#evaluation)&nbsp; [🔬&#8239;Application&nbsp;Cases](#application-cases)
+<br>
+**SDAR2**&nbsp;&nbsp;[Website](https://jetastra.github.io/SDAR2/)&nbsp;·&nbsp;[Technical&nbsp;Report]()　 **SDAR**&nbsp;&nbsp;[Website](https://jetastra.github.io/SDAR/)&nbsp;·&nbsp;[Technical&nbsp;Report](https://arxiv.org/abs/2510.06303)
+
+**English** | [简体中文](./README_zh.md)
+
+</div>
+
+<a name="-news"></a>
+
+## News
+
+- `2026/12/28` 🔥 We introduce **SDAR2-35B-A3B**, a block diffusion language model for long-horizon agents.
+- `2025/10/29` 🎉 We released the [LLaMA-Factory fine-tuning code](./sdar/training/README.md) for SDAR, with examples for the 4B and 8B chat models.
+- `2025/10/10` ⚡ [LMDeploy](./sdar/README.md#lmdeploy) now supports batch inference and deployment for SDAR.
+- `2025/09/09` 🚀 We released [SDAR checkpoints](https://huggingface.co/collections/JetLM/sdar) with block sizes of 8, 16, 32 and 64.
+- `2025/08/18` 🧪 We introduced [SDAR-30B-A3B-Sci](https://huggingface.co/JetLM/SDAR-30B-A3B-Sci) for scientific reasoning.
+
+## SDAR2
+
+**SDAR2** extends [SDAR](./sdar/README.md)’s block diffusion approach to **long-horizon agents**. We built **SDAR2-35B-A3B** by adapting the text backbone of Qwen3.6-35B-A3B. This mixture-of-experts (MoE) model activates **3B of its 35B parameters** per token. It supports a **256K context window** and predicts tokens in parallel within **32-token blocks**.
+
+<!--
+### Highlights
+
+- 🏆 **[Strong Agentic Performance](#model-performance).** SDAR2-35B-A3B outperforms all five baselines on each of six agent benchmarks. Its average score of **72.3%** is **7.1 percentage points** above Qwen3.6-35B-A3B.
+- 🚀 **[High-Speed Decoding](#decoding-efficiency).** On a single NVIDIA H200, SDAR2-35B-A3B in Fast mode reaches **490.6 tokens/s** on BFCL-v4 and **697.3 tokens/s** on MATH-500. That is **1.91×** and **1.55×** the throughput of the same model’s sequential decoding baseline, respectively.
+- 🧩 **[SDAR2 Attention](#sdar2-attention).** We extend Gated DeltaNet to support bidirectional denoising within each block while preserving pretrained projections, gates, and causal dependencies across blocks.
+- ⚡ **[Verifier-Free Parallel Sampling](#verifier-free-parallel-sampling).** A lightweight causal sampler captures dependencies among tokens predicted in parallel, enabling the model to generate multiple tokens in one backbone pass without additional verification.
+- 🛠️ **[Agentic Post-Training](#agentic-post-training).** We combine turn-level correction, domain-specialized training, and multi-teacher on-policy distillation to improve long-horizon reasoning and recovery from execution errors.
+- 🔬 **[Scientific Discovery](#scientific-discovery) and [Embodied AI](#embodied-ai).** SDAR2 combined literature search and quantum chemistry calculations to trace the pathway of an asymmetric aldol reaction. SDAR2-VLA guided a robot in assembling a printed circuit board (PCB).
+-->
+
 <p align="center">
-  <img src="assets/SDAR_doc_head.png" style="max-width:75%; height:auto;">
+  <a href="./assets/sdar2/benchmarks.png"><img src="./assets/sdar2/benchmarks.png" width="100%" alt="SDAR2-35B-A3B and five baselines on SWE-bench Verified, GAIA, BFCL-v4, QwenClaw, ChemBench, LiveCodeBench v6, IFBench, and AIME 2026"></a>
 </p>
 
-<div align="center">
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue)](./LICENSE) [![Website: SDAR](https://img.shields.io/badge/Website-SDAR-blue)](https://jetastra.github.io/SDAR/) [![HuggingFace: Models](https://img.shields.io/badge/HuggingFace-Models-yellow)](https://huggingface.co/collections/JetLM/sdar-689b1b6d392a4eeb2664f8ff) [![Technical Report: Arxiv](https://img.shields.io/badge/Technical%20Report-Arxiv-red)](https://arxiv.org/abs/2510.06303)
-
-</div>
-
-We introduce SDAR (Synergy of Diffusion and AutoRegression), a large-scale diffusion language model that unites the complementary strengths of autoregressive and discrete diffusion modeling. By merging the training efficiency of autoregressive methods with the highly parallel decoding ability of diffusion models, SDAR delivers performance competitive with state-of-the-art open-source AR models. It sets a new standard as the most powerful diffusion-based language model to date—particularly excelling as a generalist model with strong specialist capabilities. 
-
-Highlights:
-- 🚀 Low-Cost AR-to-BlockDiffusion
-- ⚡ 2-4× Faster Inference 
-- 🧠 Advanced performance on science reasoning bechmarks (e.g., GPQA and ChemBench)
-
-**SDAR is still an early experimental state, we are actively developing more systematic and warmly welcome collaborations in this direction.**
-
-## 🔥 News
-- [2025-10-29] We have open-sourced our downstream task fine-tuning framework, powered by  [LlamaFactory](https://github.com/hinhio/LLaMA-Factory). It provides a powerful and user-friendly toolkit for adapting SDAR to your specific needs 🛠️.
-- [2025-10-10]  We've implemented an industrial-grade inference solution for SDAR models on the [lmdeploy framework](https://github.com/InternLM/lmdeploy), providing robust and efficient deployment infrastructure for production environments 🚀.
-- [2025-09-09] We’ve open-sourced the weights for models with various block sizes. Alongside our default model (block size=4), you can now find models with block sizes of 8, 16, 32, 64 on the Hugging Face 🤗.
-- [2025-08-18] We’ve open-sourced the weights for our [SDAR-30B-A3B-Sci](https://huggingface.co/JetLM/SDAR-30B-A3B-Sci) model — now available on Hugging Face 🤗.
-- [2025-08-13] We’ve released the inference code for SDAR models, including a built-in script and a third-party inference engine [JetEngine](https://github.com/Labman42/JetEngine) 🚀.
-- [2025-07-20] We’ve open-sourced the weights for our [1.7B](https://huggingface.co/JetLM/SDAR-1.7B-Chat), [4B](https://huggingface.co/JetLM/SDAR-4B-Chat), [8B](https://huggingface.co/JetLM/SDAR-8B-Chat) dense models, along with our [30B](https://huggingface.co/JetLM/SDAR-30B-A3B-Chat) MoE model — now available on Hugging Face 🤗.
-
-## 📑 Contents
-- [SDAR: A Synergistic Diffusion–AutoRegression Paradigm for Scalable Sequence Generation](https://github.com/JetAstra/SDAR)
-  - [🔥 News](#-news)
-  - [⚙️ Usage](#-usage)
-    - [Environment Setup](#environment-setup)
-    - [Training](#training)
-    - [Inference](#inference)
-  - [📊 Preliminary Experiments](#-preliminary-experiments)
-    - [Part I: Scaling the Qwen3 Series with SDAR for General (Non-Reasoning) Tasks](#part-i-scaling-the-qwen3-series-with-sdar-for-general-non-reasoning-tasks)
-    - [Part II: Applying SDAR to Qwen3-30B-MoE for Reasoning Benchmarks](#part-ii-applying-sdar-to-qwen3-30b-moe-for-reasoning-benchmarks)
-  - [🗂️ Model Zoo](#-model-zoo)
-  - [🚩 Roadmap](#-roadmap)
-  - [🤝 Core Contributors](#-core-contributors)
-  - [👏 Acknowledge](#-acknowledge)
-  - [📬 Contact](#-contact)
-  - [🔬 Citation](#-citation)
-  - [⭐️ Star History](#-star-history)
-
-
-## ⚙️ Usage
-
-
-### Training
-
-For detailed instructions on how to fine-tune the model on your own dataset, please refer to the guide in the `training` directory: [**training/README.md**](./training/README.md).
-
-### Inference
-
-```
-transformers>=4.52.4
-```
-#### 1. Using the built-in inference script
-
-```bash
-python generate.py \
-  --model_dir=JetLM/SDAR-1.7B-Chat \
-  --trust_remote_code
-```
-
-#### 2. Using the prepared inference engine [JetEngine](https://github.com/Labman42/JetEngine) (For batch inference and production level speedup)
-
-JetEngine, a lightweight inference engine for the SDAR series built on [nano-vllm](https://github.com/GeeeekExplorer/nano-vllm) support both dense and MoE models and Tensor Parallel distributed inference, delivers tons of acceleration compared to the naive implementation.
-
-In our benchmark, we tested the 4B SDAR model with block size 4 (basic acceleration setting) and batch size 128:
-- On NVIDIA A800, JetEngine reached 1800+ tokens/second.
-- On NVIDIA H200, JetEngine achieved 3700+ tokens/second using FlashAttention-2 + Triton kernels.
-
-This demonstrates that JetEngine can unlock production-level throughput for SDAR models, making it ideal for both research-scale batch inference and real-world deployment scenarios.
-
-```bash
-pip install flash-attn --no-build-isolation #Install fa2
-git clone https://github.com/JetAstra/SDAR.git
-cd SDAR
-git submodule update --init --recursive
-cd third_party/JetEngine
-pip install .
-```
-
-The following example shows how to quickly load a model with JetEngine and run a prompt end-to-end.
-
-```python
-import os
-from jetengine import LLM, SamplingParams
-from transformers import AutoTokenizer
-
-model_path = os.path.expanduser("/path/to/your/model")
-tokenizer = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
-# Initialize the LLM
-llm = LLM(
-    model_path,
-    enforce_eager=True,
-    tensor_parallel_size=1,
-    mask_token_id=151669,   # Optional: only needed for masked/diffusion models
-    block_length=4
-)
-
-# Set sampling/generation parameters
-sampling_params = SamplingParams(
-    temperature=1.0,
-    topk=0,
-    topp=1.0,
-    max_tokens=256,
-    remasking_strategy="low_confidence_dynamic",
-    block_length=4,
-    denoising_steps=4,
-    dynamic_threshold=0.9
-)
-
-# Prepare a simple chat-style prompt
-prompt = tokenizer.apply_chat_template(
-    [{"role": "user", "content": "Explain what reinforcement learning is in simple terms."}],
-    tokenize=False,
-    add_generation_prompt=True
-)
-
-# Generate text
-outputs = llm.generate_streaming([prompt], sampling_params)
-```
-
-#### 3. Using the prepared inference engine [LMDeploy](https://github.com/InternLM/lmdeploy) (For batch inference and production level speedup)
-
-```
-from lmdeploy import pipeline, PytorchEngineConfig, GenerationConfig, ChatTemplateConfig
-from lmdeploy.pytorch.tools.utils import Timer, visualize_pipe_out
-
-
-if __name__ == '__main__':
-    model_path = 'JetLM/SDAR-8B-Chat'
-
-    prompts = [
-        [dict(role="user", content="Given the function $f(x) = \\frac{4x^2 - 4x + 4}{x^2 + 2x + 4}$, where $x \\in \\mathbb{R}$, determine its minimum value.\nPlease reason step by step, and put your final answer within \\boxed{}.\n")],
-        [dict(role="user", content="If the domain of the function $\\log x^2$ is $x < a$ or $x > b$, for some $a$ and $b$, find $a + b$.\nPlease reason step by step, and put your final answer within \\boxed{}.\n")],
-        [dict(role="user", content="Find the sum of all integer bases $b>9$ for which $17_{b}$ is a divisor of $97_{b}$.\nRemember to put your final answer within \\boxed{}.\n")],
-        [dict(role="user", content="Find the number of ordered pairs $(x,y)$, where both $x$ and $y$ are integers between $-100$ and $100$, inclusive, such that $12x^{2}-xy-6y^{2}=0$.\nRemember to put your final answer within \\boxed{}.\n")],
-    ]
-
-    backend_config = PytorchEngineConfig(
-            tp=1,
-            dtype="float16",
-            max_prefill_token_num=4096,
-            cache_max_entry_count=0.8,
-            dllm_block_length=4,
-            dllm_denoising_steps=4,
-            dllm_unmasking_strategy="low_confidence_dynamic",
-            dllm_confidence_threshold=0.9,
-        )
-    pipe = pipeline(model_path, backend_config=backend_config)
+<a name="-model-zoo"></a>
 
-    gen_config = GenerationConfig(
-        top_p=0.95,
-        top_k=50,
-        temperature=1.0,
-        do_sample=False, # greedy decoding
-        max_new_tokens=4096,
-    )
+## Model Zoo
 
-    outputs = pipe(prompts, gen_config=gen_config)
-    print(outputs.text)
-```
-## 📊 Preliminary Experiments
-### Part I: Scaling the Qwen3 Series with SDAR for General (Non-Reasoning) Tasks
-#### Training Setup
+### SDAR2 Models
 
-We start from **Qwen3-1.7B-Base**, **Qwen3-4B-Base**, **Qwen3-8B-Base**, and **Qwen3-30B-A3B-Base**.  
-Each model is continued-pretrained on **50B tokens (~0.14%)** of relatively low-quality open-source data, followed by supervised fine-tuning (4B tokens).
+| Model | Backbone | Type | Total params | Active params | Hugging Face |
+| --- | --- | :---: | :---: | :---: | :---: |
+| **[SDAR2-35B-A3B](#sdar2)** | Qwen3.6-35B-A3B | MoE | 35B | 3B | [🤗 Download](https://huggingface.co/JetLM/SDAR2-35B-A3B) |
 
-The default model maintains a block size of 4 throughout its entire training process. For **block size scaling**, we use a block size of 4 during the continued pretraining phase, and directly increase it to the target block size (e.g., 8, 16, 32, or 64) during the SFT phase.
+<a name="sdar"></a>
+<a name="sdar-models"></a>
 
-- **SDAR training**: SDAR-1.7B-Chat / SDAR-4B-Chat / SDAR-8B-Chat / SDAR-30B-A3B-Chat.
-- **AR training**: Qwen3-1.7B-AR-SFT / Qwen3-30B-AR-SFT.
+<details>
+<summary><strong>SDAR Models</strong></summary>
 
-#### Evaluation Setup
+[Introduction](./sdar/README.md) · [Training](./sdar/training/README.md) · [Inference](./sdar/README.md#inference) · [Evaluation](./sdar/evaluation/README.md)
 
-- **Decoding**  
-  - SDAR family: greedy decoding with `block_length = 4`, `denoising_steps = 4`.
-  - AR baselines: greedy decoding.
-- **Base model sources**  
-  - Qwen3-1.7B-Base / Qwen3-30B-Base are taken from the [Qwen3 Technical Report](https://arxiv.org/abs/2505.09388).
+| Model | Backbone | Type | Total params | Active params | Hugging Face |
+| --- | --- | :---: | :---: | :---: | :---: |
+| SDAR-1.7B-Chat | Qwen3-1.7B | Dense | 1.7B | 1.7B | [🤗 Download](https://huggingface.co/JetLM/SDAR-1.7B-Chat) |
+| SDAR-4B-Chat | Qwen3-4B | Dense | 4B | 4B | [🤗 Download](https://huggingface.co/JetLM/SDAR-4B-Chat) |
+| SDAR-8B-Chat | Qwen3-8B | Dense | 8B | 8B | [🤗 Download](https://huggingface.co/JetLM/SDAR-8B-Chat) |
+| SDAR-30B-A3B-Chat | Qwen3-30B-A3B | MoE | 30B | 3B | [🤗 Download](https://huggingface.co/JetLM/SDAR-30B-A3B-Chat) |
+| SDAR-30B-A3B-Sci | Qwen3-30B-A3B | MoE | 30B | 3B | [🤗 Download](https://huggingface.co/JetLM/SDAR-30B-A3B-Sci) |
 
-#### Experiments of Performance
+**SDAR** uses a default block size of 4 for its four chat models and one scientific reasoning model. See the [SDAR collection](https://huggingface.co/collections/JetLM/sdar) for other block sizes.
 
-*Table 1. Overall performance across general benchmarks.*
-![Benchmark results](assets/table1.png)
+</details>
 
-> [!NOTE]
-> - **SDAR-1.7B-Chat** is on par with **Qwen3-1.7B-AR-SFT** across most benchmarks.  
-> - **SDAR-30B-A3B-Chat** performs comparably to **Qwen3-30B-AR-SFT**.
+## Technical Overview
 
-#### Experiments of Efficiency
+<a name="sdar2-architecture"></a>
+<a name="model-architecture"></a>
 
-We compare **SDAR-30B-A3B-Chat** and **Qwen3-30B-AR-SFT** under **static** and **dynamic** decoding:
+### SDAR2 Attention
 
-- **Static**: each decoding step emits a fixed number of tokens, independent of confidence.
-- **Dynamic**: within a block, once the confidence exceeds a threshold $\theta$, the decoder generate multiple tokens at once (up to the block size).
+SDAR2 adapts the hybrid architecture of Qwen3.6 to block diffusion. **SDAR2 Attention** reformulates the causal recurrence of Gated DeltaNet as a gated decay kernel, enabling **bidirectional attention within each block while preserving causality across blocks**. It reuses the pretrained projections and gates of the original backbone.
 
-![Accuracy–speed trade-off](assets/Performace_and_speed.svg)
-*Figure 1. Accuracy–speedup under static vs. dynamic inference; dynamic threshold sweeps relative to static.*
+[![The hybrid backbone, Gated DeltaNet conversion, and block diffusion attention mask](./assets/sdar2/architecture.png)](./assets/sdar2/architecture.png)
 
-> [!NOTE]
-> - **SDAR** delivers **>2× speedup** over static inference **with negligible accuracy loss**; its **static speed** is comparable to AR models.  
-> - The **speedup scales with model size**, making SDAR increasingly favorable for larger models.
+<a name="efficient-sampling"></a>
+<a name="verifier-free-parallel-sampling"></a>
 
-### Part II: Applying SDAR to Qwen3-30B-MoE for Reasoning Benchmarks
-#### Training Setup
+### Causal Residual Decoding (CRD)
 
-We start from **Qwen3-30B-A3B-Base** and derive two science-oriented bases via large-scale pretraining and annealing, followed by reasoning SFT:
+**Causal Residual Decoding (CRD)** separates parallel prediction from causal sampling. The backbone predicts distributions for all 32 positions in parallel, while a lightweight causal sampler refines each subsequent prediction based on previously sampled tokens.
 
-1) 500B tokens (continual pretraining) + 500B tokens (annealing) → **AR-30B-A3B-Sci-Base**  
-2) From the annealing corpus, sample **50B tokens** and continue training with **SDAR** → **SDAR-30B-A3B-Sci-Base**  
-3) Fine-tune both bases on reasoning datasets → **AR-30B-A3B-Sci** and **SDAR-30B-A3B-Sci**
+A risk-aware decoding policy determines how many tokens to commit before refreshing the backbone, enabling SDAR2 to generate **up to 32 tokens per backbone pass without autoregressive verification**.
 
-#### Evaluation Setup
+[![An example in which the causal sampler generates four tokens in one backbone pass instead of three passes](./assets/sdar2/causal-sampler.png)](./assets/sdar2/causal-sampler.png)
 
-- **Decoding & inference.**  
-  - **AR**: sampling decoding with `temperature=0.6`, `top_p=0.95`, `top_k=20`.  
-  - **SDAR**: `block_length=4`, `denoising_steps=4`; we report both **(G)** *greedy* and **(S)** *sampling* (`temperature=1.0`, `top_p=1.0`, `top_k=0`) decoding strategies.
-- **Reporting protocol.**  
-  Averages over 8 runs for GPQA and 32 runs for AIME 202, AIME 2025, and LMB-hard.  
-  Abbreviations: LMB = *LiveMathBench*, LCB = *LiveCodeBench*, **(S)** = *sampling*, **(G)** = *greedy*.
+### Agentic Post-Training
 
-#### Experiments of Performance
-##### 1. Strict Experimental Comparison
+SDAR2 follows a six-stage training recipe that progressively adapts an autoregressive model to block diffusion, scales the block size from **4 to 32 tokens**, and extends the context window from **64K to 256K**.
 
-*Table 2. Strict comparison under identical backbones and datasets. Benchmarks on general reasoning, mathematics and code generation.*
-<div style="text-align: center;">
-  <img src="assets/table2.png" alt="AR vs. SDAR on reasoning benchmarks" style="width: 90%;">
-</div>
+We introduce **Trajectory Repair Fine-Tuning (TRFT)** to teach agents how to avoid and recover from mistakes through verified teacher demonstrations from both successful and failed trajectories. In parallel, we train math and code specialists with reinforcement learning and transfer their capabilities to the shared model through **Multi-Teacher On-Policy Distillation (MOPD)**.
 
-*Table 3. Strict comparison under identical backbones and datasets. Benchmarks on  scientific domains.*
-<div style="text-align: center;">
-  <img src="assets/table2_1.png" alt="AR vs. SDAR on reasoning benchmarks" style="width: 80%;">
-</div>
+[![Six training stages from block adaptation and context extension to domain specialization and multi-teacher distillation](./assets/sdar2/post-training.png)](./assets/sdar2/post-training.png)
 
+## Training
 
+🚧 Coming Soon
 
-> [!NOTE]
-> **SDAR-30B-A3B-Sci** consistently outperforms **AR-30B-A3B-Sci**, with pronounced gains on science-focused tasks such as **GPQA** and **ChemBench**.
+## Evaluation
 
-##### 2. Comparison to External Open/Closed Models
+🚧 Coming Soon
 
-We position **SDAR-30B-A3B-Sci** against leading open- and closed-source LLMs. External scores are taken from [InternLM/Intern-S1](https://github.com/InternLM/Intern-S1).
+<a name="sdar2-experimental-results"></a>
 
-*Table 3. Positioning against external models (sources: InternLM/Intern-S1).*
-![SDAR vs. open/closed models](assets/table3.png)
+## Experimental Results
 
-## 🗂️ Model Zoo
+### Model Performance
 
-| Model                 | Type               | Link                                                                 |
-|------------------------|--------------------|----------------------------------------------------------------------|
-| SDAR-1.7B-Chat         | Chat               | [huggingface.co/JetLM/SDAR-1.7B-Chat](https://huggingface.co/JetLM/SDAR-1.7B-Chat) |
-| SDAR-4B-Chat           | Chat               | [huggingface.co/JetLM/SDAR-4B-Chat](https://huggingface.co/JetLM/SDAR-4B-Chat)     |
-| SDAR-8B-Chat           | Chat               | [huggingface.co/JetLM/SDAR-8B-Chat](https://huggingface.co/JetLM/SDAR-8B-Chat)     |
-| SDAR-30B-A3B-Chat      | Chat               | [huggingface.co/JetLM/SDAR-30B-A3B-Chat](https://huggingface.co/JetLM/SDAR-30B-A3B-Chat) |
-| SDAR-30B-A3B-Sci       | Thinking (Science) | [huggingface.co/JetLM/SDAR-30B-A3B-Sci](https://huggingface.co/JetLM/SDAR-30B-A3B-Sci) |
+We compare **SDAR2-35B-A3B** with three diffusion models and two autoregressive models on seven general and six agent benchmarks. We also evaluate SDAR2 on ChemBench, a benchmark we developed to test how well agents propose reaction mechanisms and predict transition states.
 
-## 🚩 Roadmap
+[![Scores for six models on seven general benchmarks, six agent benchmarks, and ChemBench](./assets/sdar2/table1-benchmarks.png)](./assets/sdar2/table1-benchmarks.png)
 
-- [x] Release SDAR Technical Report
-- [x] Release Inference Engine and Training Framework
-- [ ] More Features are working in progress
+<!--
+### Decoding Efficiency
 
-## 🤝 Core Contributors
+We measured **single-stream decoding throughput** on one NVIDIA H200 (BF16, TP=1, batch size 1), excluding prompt processing and tool execution.
 
-- **Shuang Cheng**: Initial idea proposal, model evaluation, and inference.
-- **Yihan Bian**: Engineering optimization, inference & training acceleration, MOE training code implementation.
-- **Dawei Liu**: Implementation of model training code, training experiments.
-- **Biqing Qi**: Project Leader and overall coordination.
+[![Single-stream decoding throughput, tokens per cycle, and estimated cycle time across four benchmarks](./assets/sdar2/decoding-efficiency.png)](./assets/sdar2/decoding-efficiency.png)
 
-> [!NOTE]
-> *Note: This project is a collaborative effort, with all contributors solving challenges together.*
+[![Single-stream throughput for four baseline systems and three SDAR2 decoding policies on SWE-bench Verified, BFCL-v4, GPQA Diamond, and MATH-500](./assets/sdar2/table3-throughput.png)](./assets/sdar2/table3-throughput.png)
 
-For the full list of contributors, please refer to the author list in the citation. We are also deeply grateful to everyone who engaged in discussions and provided valuable feedback throughout the development of this project.
+*The table reports tokens per second. Values in parentheses show tokens per backbone pass or draft-and-verify cycle. The shaded row marks SDAR2’s default policy, Balanced.*
+-->
 
-## 👏 Acknowledge
+<a name="applications"></a>
 
-We would like to express our gratitude to the following works （[MDLM](https://arxiv.org/pdf/2406.07524), [LLaDA](https://arxiv.org/abs/2502.09992), [DiffuLLaMA](https://arxiv.org/abs/2410.17891), [Block Diffusion](https://arxiv.org/abs/2503.09573)） for providing important theoretical foundations and inspiration for SDAR.
+## Application Cases
 
-## 📬 Contact
+<a name="scientific-discovery"></a>
 
-For issues or inquiries:
+### Computational Chemistry
 
-- **Shuang Cheng**, Shanghai AI Lab (chengshuang@pjlab.org.cn)
-- **Biqing Qi** (Corrsponding Author), Shanghai AI Lab (qibiqing@pjlab.org.cn)
+SDAR2 tested whether C–C bond formation and proton transfer occur in a single step during an asymmetric aldol addition. Starting from the reactant and product geometries, it used density functional theory to locate a candidate transition state.
 
-## 🔬 Citation
+[![The chemistry agent analyzes structures, searches the literature, tests hypotheses through calculations, and reviews the evidence](./assets/sdar2/chemistry.png)](./assets/sdar2/chemistry.png)
 
-```
+When the reverse calculation stopped early, SDAR2 switched numerical methods and traced the reaction path to both endpoints. At the transition state, C–C bond formation was further along than proton transfer, supporting a **concerted but asynchronous mechanism**.
+
+![SDAR2 investigates thermal rearrangement, ring opening, asymmetric aldol addition, and site selectivity in nickel-catalyzed coupling.](./assets/sdar2/chemistry-demo.webp)
+
+<a name="vision-language-action"></a>
+<a name="embodied-ai"></a>
+
+### Application in Robotics
+
+We adapted SDAR2 for printed circuit board (PCB) assembly. Given two RGB frames, a task instruction, and the robot’s current state, **SDAR2-VLA** predicts how to move and rotate the end effector and adjust the gripper over the next 50 milliseconds.
+
+[![SDAR2-VLA uses two RGB frames, a task instruction, and the robot state to generate translation, rotation, and gripper commands for PCB assembly](./assets/sdar2/vla-actions.png)](./assets/sdar2/vla-actions.png)
+
+We fine-tuned both SDAR2 and Qwen3.6-35B-A3B with LoRA. In real-robot trials, the assembly success rate was **37.5% with SDAR2** and **25.0% with Qwen3.6-35B-A3B**. SDAR2 reduced the mean time per trial by **49.9%**, from 8 min 43 s to 4 min 22 s. The replay below shows one trial per model at 8× speed.
+
+![Side-by-side PCB assembly trials with SDAR2 on the left and the autoregressive model on the right.](./assets/sdar2/pcb-assembly-demo.webp)
+
+## License
+
+The code in this repository is released under the [MIT License](./LICENSE), unless otherwise specified. Third-party components retain their respective licenses.
+
+For model weights, please refer to the license specified in each model repository.
+
+<a name="-citation"></a>
+
+## Citation
+
+If you find our work useful in your research, please consider citing the corresponding technical reports.
+
+<!-- SDAR2: Add the official BibTeX entry before SDAR-VL in the block below. -->
+
+```bibtex
+@article{cheng2025sdarvl,
+  title   = {{SDAR-VL}: Stable and Efficient Block-wise Diffusion for Vision-Language Understanding},
+  author  = {Cheng, Shuang and Jiang, Yuhua and Zhou, Zineng and Liu, Dawei and
+             Wang, Tao and Zhang, Linfeng and Qi, Biqing and Zhou, Bowen},
+  journal = {arXiv preprint arXiv:2512.14068},
+  year    = {2025},
+  url     = {https://arxiv.org/abs/2512.14068}
+}
+
 @article{cheng2025sdar,
-  title={Sdar: A synergistic diffusion-autoregression paradigm for scalable sequence generation},
-  author={Cheng, Shuang and Bian, Yihan and Liu, Dawei and Zhang, Linfeng and Yao, Qian and Tian, Zhongbo and Wang, Wenhai and Guo, Qipeng and Chen, Kai and Qi, Biqing and others},
-  journal={arXiv preprint arXiv:2510.06303},
-  year={2025}
+  title   = {{SDAR}: A Synergistic Diffusion-AutoRegression Paradigm for Scalable Sequence Generation},
+  author  = {Cheng, Shuang and Bian, Yihan and Liu, Dawei and Zhang, Linfeng and
+             Yao, Qian and Tian, Zhongbo and Wang, Wenhai and Guo, Qipeng and
+             Chen, Kai and Qi, Biqing and Zhou, Bowen},
+  journal = {arXiv preprint arXiv:2510.06303},
+  year    = {2025},
+  url     = {https://arxiv.org/abs/2510.06303}
 }
 ```
-## 💬 Join our WeChat Group
-<div align="center">
-  <img src="./assets/wechat.jpg" alt="WeChat Group QR Code" width="200"/>
-</div>
+
+<a name="-acknowledge"></a>
+
+## Acknowledgements
+
+We thank the [Qwen](https://github.com/QwenLM) team and all contributors to the SDAR family. We also thank the teams behind [Megatron-Core](https://github.com/NVIDIA/Megatron-LM), [ms-swift](https://github.com/modelscope/ms-swift), [MCore-Bridge](https://github.com/modelscope/mcore-bridge), [SGLang](https://github.com/sgl-project/sglang), [LLaMA-Factory](https://github.com/hiyouga/LLaMA-Factory), and [OpenCompass](https://github.com/open-compass/opencompass) for open-sourcing their code.
+
+<a name="-contact"></a>
+
+## Contact
+
+For technical questions, please open an issue on [GitHub](https://github.com/JetAstra/SDAR/issues).
+
+For research inquiries and collaborations, please contact [Shuang Cheng](mailto:chengshuang@pjlab.org.cn) or [Biqing Qi](mailto:qibiqing@pjlab.org.cn).
